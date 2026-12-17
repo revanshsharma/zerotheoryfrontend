@@ -2,6 +2,7 @@ import express from "express";
 import { createServer } from "http";
 import path from "path";
 import { fileURLToPath } from "url";
+import { firstlineRouter } from "./firstline/route";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -15,6 +16,9 @@ async function startServer() {
     process.env.NODE_ENV === "production"
       ? path.resolve(__dirname, "public")
       : path.resolve(__dirname, "..", "dist", "public");
+
+  // Live chat API for FirstLine. Mounted before the static files and the page fallback.
+  app.use("/api/firstline", firstlineRouter());
 
   app.use(express.static(staticPath));
 

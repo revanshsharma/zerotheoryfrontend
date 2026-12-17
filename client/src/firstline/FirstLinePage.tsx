@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
 import { Chat, type ChatMessage } from "./components/Chat";
+import { LiveChat } from "./components/LiveChat";
 import { Dashboard } from "./components/Dashboard";
 import {
   STEPS,
@@ -12,9 +13,10 @@ import {
 } from "./lib/conversation";
 import { DEFAULT_PLAN_DAYS, buildRoadmap } from "./lib/roadmap";
 import { recommend } from "./lib/recommend";
+import { firstMissingStep } from "./lib/liveChat";
 import type { LearnerProfile } from "./lib/types";
 
-type Phase = "intro" | "chat" | "building" | "dashboard" | "error";
+type Phase = "intro" | "live" | "chat" | "building" | "dashboard" | "error";
 
 interface Pending {
   texts: string[];
@@ -62,7 +64,7 @@ function Intro({ onStart }: { onStart: () => void }) {
           ))}
         </div>
         <div className="container mt-12 text-xs leading-relaxed text-black/55">
-          Your answers stay in this browser tab and are not saved anywhere. This version uses guided questions. A live AI chat can be connected later.
+          Your answers stay in this browser tab and are not saved anywhere. The live chat sends only the messages in the current conversation, and the server does not keep them. If it is not available, the guided questions take over.
         </div>
       </div>
     </div>
@@ -97,11 +99,30 @@ export default function FirstLinePage() {
     setPhase("intro");
   }
 
-  function begin() {
+  // The live chat is the main path. It starts with nothing known.
+  function startLive() {
     setProfile({});
     setStepIndex(0);
-    setMessages([{ id: 1, from: "bot", text: STEPS[0].question }]);
+    setMessages([]);
+    setPending(null);
     setError(null);
+    setPhase("live");
+  }
+
+  // The guided questions, starting at the first question that is still unanswered.
+  // Anything already known is kept, so nobody is asked the same thing twice.
+  function startGuided(known: LearnerProfile) {
+    const index = firstMissingStep(known);
+    setProfile(known);
+    setPending(null);
+    setError(null);
+    if (index === -1) {
+      setPhase("building");
+      return;
+    }
+    const opening = index === 0 ? [STEPS[0].question] : ["Thanks. Let's finish with a few quick questions.", STEPS[index].question];
+    setStepIndex(index);
+    setMessages(opening.map((text, i) => ({ id: i + 1, from: "bot" as const, text })));
     setPhase("chat");
   }
 
@@ -165,7 +186,19 @@ export default function FirstLinePage() {
         <span className="mono text-[10px] text-black/55">FirstLine</span>
       </div>
 
-      {phase === "intro" && <Intro onStart={begin} />}
+      {phase === "intro" && <Intro onStart={startLive} />}
+
+      {phase === "live" && (
+        <section aria-label="Assessment" className="container py-10 md:py-14">
+          <LiveChat
+            onComplete={(known) => {
+              setProfile(known);
+              setPhase("building");
+            }}
+            onGuided={startGuided}
+          />
+        </section>
+      )}
 
       {phase === "chat" && (
         <section aria-label="Assessment" className="container py-10 md:py-14">
