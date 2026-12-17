@@ -2,6 +2,8 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
+import { Route, Switch } from "wouter";
+import FirstLinePage from "./firstline/FirstLinePage";
 import Home from "./pages/Home";
 
 function App() {
@@ -10,7 +12,10 @@ function App() {
       <ThemeProvider defaultTheme="light">
         <TooltipProvider>
           <Toaster />
-          <Home />
+          <Switch>
+            <Route path="/firstline" component={FirstLinePage} />
+            <Route component={Home} />
+          </Switch>
         </TooltipProvider>
       </ThemeProvider>
     </ErrorBoundary>
